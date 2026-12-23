@@ -1,0 +1,1 @@
+"""Verify MCP server."""

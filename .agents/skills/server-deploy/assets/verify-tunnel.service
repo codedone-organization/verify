@@ -1,0 +1,56 @@
+[Unit]
+Description=Verify MCP server behind the OpenAI Secure MCP Tunnel (tunnel-client runs Verify over STDIO)
+Documentation=file:///opt/verify/current/README.md
+After=network-online.target
+Wants=network-online.target
+# The service has to come back by itself after a reboot of the VM or an outage of the network, so the
+# restarts are not counted against a limit: a limit would leave it "failed" after a few minutes
+# without network, until someone starts it by hand. RestartSec spaces the attempts out. A broken
+# configuration therefore shows as "activating (auto-restart)" with a growing NRestarts, not as
+# "failed": `deploy.sh check` and `deploy.sh autostart` report it.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=verify
+Group=verify
+WorkingDirectory=/opt/verify/current
+Environment=VERIFY_LOG_FILE=/var/log/verify/verify.log
+Environment=VERIFY_JOB_LOCK=/opt/verify/.review.lock
+Environment=VERIFY_READY_FILE=/var/lib/verify/mcp.ready
+Environment=HOME=/var/lib/verify
+# tunnel.sh reads tunnel.env, exports MCP_STDIO_FAILURE_POLICY=exit and execs `tunnel-client run --profile verify`.
+# The client starts run-verify.sh itself; do not start Verify by hand next to it.
+ExecStart=/opt/verify/current/tunnel.sh run
+# Verify keeps its jobs in memory: a restart or stop loses running reviews (see README, section 8).
+# `always`, not `on-failure`: the client that exits cleanly (status 0) must not leave the tunnel down.
+# A `systemctl stop` is still final.
+Restart=always
+RestartSec=15
+TimeoutStopSec=30
+UMask=0077
+
+# Isolation: no privileges, read-only system, one writable directory for the tunnel-client profile and state.
+StateDirectory=verify
+StateDirectoryMode=0700
+LogsDirectory=verify
+LogsDirectoryMode=0750
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
