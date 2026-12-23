@@ -8,22 +8,26 @@ MAX_CONTEXT_MESSAGES = 100
 
 
 class InvalidInput(ValueError):
-    """Input rejected before provider calls."""
+    """Входные данные отклонены до вызова провайдеров."""
 
 
 @dataclass(frozen=True)
 class ContextMessage:
-    role: str
-    content: str
+    """Одно сообщение из контекста предыдущего диалога."""
+
+    role: str  # Роль отправителя: "user" или "assistant"
+    content: str  # Текст сообщения (до MAX_TEXT_BYTES байт в UTF-8)
 
 
 @dataclass(frozen=True)
 class ReviewInput:
-    question: str
-    answer: str
-    context: tuple[ContextMessage, ...] = ()
-    context_complete: bool = True
-    request_id: str = ""
+    """Валидированные входные данные запроса на ревью ответа."""
+
+    question: str  # Исходный вопрос пользователя (1–200 000 байт UTF-8)
+    answer: str  # Проверяемый ответ (1–200 000 байт UTF-8)
+    context: tuple[ContextMessage, ...] = ()  # Предыдущие сообщения диалога (без текущего ответа)
+    context_complete: bool = True  # Флаг полноты переданного контекста
+    request_id: str = ""  # Идентификатор запроса для дедупликации повторной доставки (до 128 байт)
 
     def __post_init__(self) -> None:
         if not isinstance(self.question, str) or not isinstance(self.answer, str):
